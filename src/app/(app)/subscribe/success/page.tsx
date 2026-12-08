@@ -1,15 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
 export default function SubscribeSuccessPage() {
   const searchParams = useSearchParams();
+  const changingCard = searchParams.get('flow') === 'change-card';
+  const started = useRef(false);
   const [isProcessing, setIsProcessing] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+
     const issueBillingKey = async () => {
       const authKey = searchParams.get('authKey');
       const customerKey = searchParams.get('customerKey');
@@ -24,16 +29,16 @@ export default function SubscribeSuccessPage() {
       }
 
       try {
-        const response = await fetch('/api/payments/billing-issue', {
+        const response = await fetch(changingCard ? '/api/payments/change-card' : '/api/payments/billing-issue', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ authKey, customerKey, planId, coupon, couponPhone }),
+          body: JSON.stringify(changingCard ? { authKey, customerKey } : { authKey, customerKey, planId, coupon, couponPhone }),
         });
 
         const data = await response.json();
 
         if (!response.ok) {
-          throw new Error(data.message || '구독 처리에 실패했습니다.');
+          throw new Error(data.message || (changingCard ? '카드 변경에 실패했습니다.' : '구독 처리에 실패했습니다.'));
         }
 
         setIsProcessing(false);
@@ -45,14 +50,14 @@ export default function SubscribeSuccessPage() {
     };
 
     issueBillingKey();
-  }, [searchParams]);
+  }, [searchParams, changingCard]);
 
   if (isProcessing) {
     return (
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
         <div className="animate-spin w-12 h-12 border-4 border-[#3B5CFF] border-t-transparent rounded-full mx-auto mb-6" />
-        <h1 className="text-xl font-semibold text-gray-900 mb-2">구독 처리 중...</h1>
-        <p className="text-gray-600">카드 등록 및 첫 결제를 진행하고 있습니다.</p>
+        <h1 className="text-xl font-semibold text-gray-900 mb-2">{changingCard ? '카드 변경 중…' : '구독 처리 중...'}</h1>
+        <p className="text-gray-600">{changingCard ? '새 자동결제 카드를 등록하고 있습니다.' : '카드 등록 및 첫 결제를 진행하고 있습니다.'}</p>
       </div>
     );
   }
@@ -65,13 +70,25 @@ export default function SubscribeSuccessPage() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </div>
-        <h1 className="text-xl font-semibold text-gray-900 mb-2">구독 실패</h1>
+        <h1 className="text-xl font-semibold text-gray-900 mb-2">{changingCard ? '카드 변경 실패' : '구독 실패'}</h1>
         <p className="text-gray-600 mb-6">{error}</p>
         <Link
-          href="/subscribe"
+          href={changingCard ? "/subscribe#payment-card" : "/subscribe"}
           className="inline-block rounded-full bg-[#3B5CFF] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#2A45E0]"
         >
           다시 시도하기
+        </Link>
+      </div>
+    );
+  }
+
+  if (changingCard) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-20 text-center">
+        <h1 className="mb-2 text-2xl font-bold text-gray-900">카드 변경 완료</h1>
+        <p className="mb-6 text-gray-600">다음 자동결제부터 새 카드로 결제돼요.</p>
+        <Link href="/subscribe#payment-card" className="inline-block rounded-full bg-[#3B5CFF] px-6 py-2.5 text-sm font-bold text-white">
+          구독 페이지로 돌아가기
         </Link>
       </div>
     );

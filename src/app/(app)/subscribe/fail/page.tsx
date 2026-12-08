@@ -5,6 +5,7 @@ import Link from 'next/link';
 
 export default function SubscribeFailPage() {
   const searchParams = useSearchParams();
+  const changingCard = searchParams.get('flow') === 'change-card';
   const code = searchParams.get('code');
   const message = searchParams.get('message');
 
@@ -15,9 +16,9 @@ export default function SubscribeFailPage() {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
         </svg>
       </div>
-      <h1 className="text-2xl font-bold text-slate-900 mb-2">결제 실패</h1>
+      <h1 className="text-2xl font-bold text-slate-900 mb-2">{changingCard ? '카드 인증 실패' : '결제 실패'}</h1>
       <p className="text-slate-600 mb-2">
-        결제 처리 중 문제가 발생했습니다.
+        {changingCard ? '새 카드 인증을 완료하지 못했어요.' : '결제 처리 중 문제가 발생했습니다.'}
       </p>
       {message && (
         <p className="text-sm text-slate-500 mb-6">
@@ -27,7 +28,7 @@ export default function SubscribeFailPage() {
       )}
       <div className="space-y-3">
         <Link
-          href="/subscribe"
+          href={changingCard ? "/subscribe#payment-card" : "/subscribe"}
           className="block w-full rounded-lg bg-blue-600 px-6 py-3 text-sm font-medium text-white hover:bg-blue-700"
         >
           다시 시도하기

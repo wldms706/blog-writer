@@ -79,6 +79,9 @@ PLANS[0].features = [
 const clientKey = process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY || '';
 
 export default function SubscribePage() {
+  const [card, setCard] = useState<{ customerKey: string; company: string | null; number: string | null } | null>(null);
+  const [cardError, setCardError] = useState('');
+  const [changingCard, setChangingCard] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +100,13 @@ export default function SubscribePage() {
       }
     };
     getUser();
+
+    fetch('/api/payments/change-card')
+      .then(async res => {
+        if (!res.ok) throw new Error();
+        setCard((await res.json()).card);
+      })
+      .catch(() => setCardError('등록된 결제 수단을 불러오지 못했습니다.'));
 
     // 프로모션 카운트 가져오기
     fetch('/api/promo-count')
@@ -141,8 +151,30 @@ export default function SubscribePage() {
     }
   };
 
+  const handleChangeCard = async () => {
+    if (!card || changingCard) return;
+    if (!clientKey) {
+      setCardError('카드 변경을 시작할 수 없습니다.');
+      return;
+    }
+
+    setChangingCard(true);
+    setCardError('');
+    try {
+      const tossPayments = await loadTossPayments(clientKey);
+      await tossPayments.payment({ customerKey: card.customerKey }).requestBillingAuth({
+        method: 'CARD',
+        successUrl: `${window.location.origin}/subscribe/success?flow=change-card`,
+        failUrl: `${window.location.origin}/subscribe/fail?flow=change-card`,
+      });
+    } catch {
+      setCardError('카드 인증을 시작하지 못했습니다. 다시 시도해주세요.');
+      setChangingCard(false);
+    }
+  };
+
   const handlePayment = async () => {
-    if (!selectedPlan || !user || !clientKey) return;
+    if (changingCard || !selectedPlan || !user || !clientKey) return;
 
     if (!promoData) { setError('가격 정보를 확인한 후 다시 시도해주세요.'); return; }
     const currentPrice = promoData.prices[selectedPlan.id];
@@ -176,6 +208,22 @@ export default function SubscribePage() {
         <h1 className="text-2xl font-bold text-gray-900 mb-2">구독 플랜 선택</h1>
         <p className="text-gray-600">업종에 맞는 플랜을 선택하고 결제를 진행하세요</p>
       </div>
+
+      {(card || cardError) && (
+        <section id="payment-card" className="mb-8 rounded-xl border border-gray-200 p-5">
+          <h2 className="font-semibold text-gray-900">자동결제 카드</h2>
+          {card && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
+              <p className="text-sm text-gray-600">{card.number || card.company || '등록된 카드'}</p>
+              <button type="button" onClick={handleChangeCard} disabled={changingCard || isLoading}
+                className="rounded-full bg-[#3B5CFF] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+                {changingCard ? '카드 인증 요청 중…' : '카드 변경'}
+              </button>
+            </div>
+          )}
+          {cardError && <p role="alert" className="mt-2 text-sm text-red-600">{cardError}</p>}
+        </section>
+      )}
 
       {/* 얼리버드 한정 프로모션 배너 */}
       {promoData && promoData.isPromoOpen && (

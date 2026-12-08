@@ -562,6 +562,14 @@ export default function SettingsPage() {
                     <p>결제 수단: {subscription.card_company} {subscription.card_number}</p>
                   )}
                 </div>
+                {subscription.status === 'active' && subscription.price > 0 && (
+                  <Link
+                    href="/subscribe#payment-card"
+                    className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-green-300 bg-white px-3 text-xs font-bold text-green-800 hover:bg-green-100"
+                  >
+                    결제 카드 변경
+                  </Link>
+                )}
               </div>
 
               {/* 업그레이드 (일반 → 반영구) */}
