@@ -80,6 +80,13 @@ const BEAUTY_ENGLISH_REPLACEMENTS: [RegExp, string][] = [
   [/\bshop\b/gi, '샵'],
 ];
 
+const PLATFORM_NAMES: [RegExp, string][] = [
+  [/\binsta(?:gram)?\b/gi, '인스타'], [/\byou\s*tube\b/gi, '유튜브'], [/\bpinterest\b/gi, '핀터레스트'],
+  [/\btik\s*tok\b/gi, '틱톡'], [/\bnaver\b/gi, '네이버'], [/\bkakao(?:talk)?\b/gi, '카카오톡'],
+  [/\bfacebook\b/gi, '페이스북'], [/\bthreads\b/gi, '스레드'],
+];
+const KEEP_ENGLISH = new Set(['SNS', 'AS', 'LED', 'DM', 'PT', 'MTS', 'PDRN', 'BB', 'CC', 'UV', 'SPF', 'TV', 'PC']);
+
 export function filterForeignWords(text: string): string {
   let filtered = text;
   for (const [pattern, replacement] of BEAUTY_ENGLISH_REPLACEMENTS) {
@@ -87,7 +94,12 @@ export function filterForeignWords(text: string): string {
   }
   filtered = filtered.replace(/[а-яА-ЯёЁ]+/g, '');
   filtered = filtered.replace(/\([a-zA-Z\s]+\)/g, '');
-  filtered = filtered.replace(/(?<=[\uAC00-\uD7AF\s])[a-zA-Z]{2,}(?=[\uAC00-\uD7AF\s.,!?])/g, '');
+  // 자주 쓰는 서비스 이름은 한글로 바꾸고, 약어(SNS 등)는 남긴다. 그냥 지우면 "가끔 에서 본"처럼 문장이 빈다.
+  for (const [pattern, replacement] of PLATFORM_NAMES) {
+    filtered = filtered.replace(pattern, replacement);
+  }
+  filtered = filtered.replace(/(?<=[\uAC00-\uD7AF\s])[a-zA-Z]{2,}(?=[\uAC00-\uD7AF\s.,!?])/g,
+    (word) => (KEEP_ENGLISH.has(word.toUpperCase()) ? word : ''));
   filtered = filtered.replace(/  +/g, ' ');
   return filtered;
 }
@@ -136,16 +148,23 @@ const BANNED_SENTENCES = [
 ];
 
 const PROMO_WORD_REPLACEMENTS: [RegExp, string][] = [
+  // 최상급·과장 표현은 문법이 깨지지 않게 "단어만 빼거나" 활용형별로 바꾼다.
+  // (예전에는 "가장 먼저"→"꽤 먼저", "효과적이에요"→"도움이 되는이에요"처럼 문장이 깨졌다)
   [/완벽하게/g, '깔끔하게'], [/완벽한/g, '깔끔한'],
-  [/최고의/g, '괜찮은'], [/최고예요/g, '좋았어요'],
-  [/최고입니다/g, '좋습니다'], [/최고였/g, '좋았'],
-  [/최고[^\S\r\n]*/g, '좋은 '],
+  [/최고의[^\S\r\n]*/g, '좋은 '], [/최고예요/g, '좋았어요'],
+  [/최고입니다/g, '좋습니다'], [/최고였/g, '좋았'], [/최고로[^\S\r\n]*/g, ''],
+  [/최고급/g, '고급'], [/최고[^\S\r\n]+/g, ''],
   [/최대의[^\S\r\n]*/g, ''], [/최대[^\S\r\n]+/g, ''],
-  [/강추/g, '괜찮은'], [/대박/g, '진짜 좋'],
-  [/제일[^\S\r\n]/g, '꽤 '], [/가장[^\S\r\n]/g, '꽤 '],
-  [/완전[^\S\r\n]/g, '정말 '], [/엄청[^\S\r\n]*/g, '꽤 '],
-  [/효과적/g, '도움이 되는'], [/효과가/g, '변화가'],
-  [/효과를/g, '변화를'], [/효과/g, '변화'],
+  [/강추(?:해요|합니다|드려요|드립니다)/g, '좋아요'], [/강추[^\S\r\n]*/g, ''],
+  [/대박(?:이에요|이예요|입니다)/g, '정말 좋아요'], [/대박이었/g, '정말 좋았'], [/대박[^\S\r\n]*/g, ''],
+  [/(?<![가-힣])제일[^\S\r\n]+/g, ''], [/(?<![가-힣])가장[^\S\r\n]+/g, ''],
+  [/(?<![가-힣])완전[^\S\r\n]+/g, '정말 '], [/엄청난/g, '큰'], [/엄청나게/g, '정말'], [/(?<![가-힣])엄청[^\S\r\n]+/g, ''],
+  [/효과적으로/g, '잘'], [/효과적인/g, '도움이 되는'],
+  [/효과적이에요/g, '도움이 돼요'], [/효과적이예요/g, '도움이 돼요'], [/효과적입니다/g, '도움이 됩니다'],
+  [/효과적이었/g, '도움이 됐'], [/효과적일/g, '도움이 될'], [/효과적이라고/g, '도움이 된다고'],
+  [/효과적이라서/g, '도움이 돼서'], [/효과적이라/g, '도움이 돼서'], [/효과적이고/g, '도움이 되고'],
+  [/효과적이지/g, '도움이 되지'], [/효과적이다/g, '도움이 된다'], [/효과적/g, '도움이 되는'],
+  [/역효과/g, '반대 결과'], [/효과가/g, '변화가'], [/효과를/g, '변화를'], [/효과/g, '변화'],
   [/추천드립니다/g, '좋습니다'], [/추천합니다/g, '좋습니다'],
   [/추천해요/g, '좋아요'],
 ];

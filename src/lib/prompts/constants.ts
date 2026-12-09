@@ -27,7 +27,7 @@ export const BRANDING_TYPE_NAMES: Record<string, string> = {
 export const TONE_PROMPT_OVERRIDES: Record<string, string> = {
   warm: `## 문체 톤 (따뜻한 시술자 톤)
 - 친근하고 따뜻한 시술자 블로그 톤. 고객한테 편하게 설명해주는 느낌
-- "~거든요", "~더라고요", "~잖아요", "~인 거예요"를 자연스럽게 섞기
+- "~거든요", "~더라고요", "~잖아요", "~인 거예요"를 섞되 같은 어미가 연달아 나오지 않게
 - "혹시 이런 고민 있으신가요?", "참고해보시면 좋을 것 같아요" 같은 공감 표현`,
 
   professional: `## 문체 톤 (전문가 시술자 톤)
@@ -38,5 +38,5 @@ export const TONE_PROMPT_OVERRIDES: Record<string, string> = {
   conversational: `## 문체 톤 (친근한 시술자 톤)
 - 매우 캐주얼. 친한 언니/오빠 시술자가 편하게 얘기해주는 느낌
 - "~거든요", "~잖아요", "~인데요", "~같아요" 위주. "~합니다" 최소화
-- "솔직히 이건요", "근데 진짜 중요한 건", "이거 모르시는 분 많아요" 같은 표현`,
+- 말하듯 편한 표현을 쓰되 "솔직히", "진짜" 같은 강조어는 아껴서`,
 };

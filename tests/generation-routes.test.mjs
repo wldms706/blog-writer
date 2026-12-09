@@ -77,3 +77,11 @@ test('title generation rejects practitioner suggestions in customer review mode'
  assert(!r.data.titles[0].title.includes('200명'));
  assert.equal(r.data.titles[1].title,'속눈썹펌 방문 전 고민했던 점');
 });
+
+test('article generation keeps the title once when the model repeats it in the body', async () => {
+ const h = harness('generate', {
+  response: {ok:true,json:async()=>({content:[{text:'제목\n\n제목\n첫 문단.'}]})},
+ });
+ const result = await h.run(input);
+ assert.equal(result.data.content, '제목\n\n첫 문단.');
+});

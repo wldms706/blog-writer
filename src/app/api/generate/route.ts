@@ -85,6 +85,23 @@ export async function POST(request: NextRequest) {
     const safeBusinessCategory = sanitize(businessCategory);
     const safeTreatmentInfo = sanitize(treatmentInfo);
 
+    const { data: recentArticles } = await supabase
+      .from('histories')
+      .select('content')
+      .eq('user_id', user.id)
+      .eq('keyword', typeof keyword === 'string' ? keyword.trim() : '')
+      .order('created_at', { ascending: false })
+      .limit(5);
+
+    const previousArticles = (recentArticles || []).map(({ content }) => {
+      const lines = (content || '').replace(/\[편집가이드:[^\]]*\]/g, '').trim().split(/\r?\n/);
+      const [title, ...body] = lines;
+      return {
+        title: title.slice(0, 200),
+        opening: body.join(' ').replace(/\s+/g, ' ').trim().slice(0, 350),
+      };
+    });
+
     // 원장님 스토리/철학 가져오기 (글에 자연스럽게 녹임)
     const { data: profileForStory } = await supabase
       .from('profiles')
@@ -532,7 +549,23 @@ ${isLargeKeyword(safeKeyword) ? `
 이것은 최종 출력물에 반드시 그대로 포함되어야 하는 "리터럴 텍스트"입니다.
 블로그 글 본문 중간중간에 [편집가이드: 여기에 시술 전후 사진을 넣어주세요] 같은 형태로 최소 4개 이상 삽입하세요.
 절대로 편집가이드를 생략하거나, 다른 형태로 바꾸거나, 해석하지 마세요.
-반드시 [편집가이드: ...] 대괄호 형식 그대로 출력하세요.\n\n` + userPrompt;
+반드시 [편집가이드: ...] 대괄호 형식 그대로 출력하세요.\n\n` + userPrompt + `
+
+## 제목과 본문 중복 방지
+- 첫 줄에만 제목을 쓰세요. 도입이나 소제목에서 제목을 그대로 또는 비슷한 문장으로 되풀이하지 마세요.
+- 도입에서 독자가 바로 이해할 수 있는 상황이나 판단 기준을 제시하고, 각 문단에서 새 정보나 근거를 더하세요.
+- 아래 기록은 같은 키워드로 작성한 글의 제목과 도입입니다. 비교 자료로만 읽고, 기존 도입과 전개를 재사용하지 마세요.
+- 선택한 제목의 질문에는 답하되 기존 글과 다른 사례, 설명 순서 또는 비교 기준을 사용하세요. 사례에 필요한 사실이 없다면 일반적인 상황으로 설명하세요.
+${JSON.stringify(previousArticles)}
+
+## 문장 품질 규칙 (가장 마지막에 다시 확인하세요)
+실제 회원 글 60개를 점검해서 반복된 문제로 만든 규칙입니다. 위 지시와 부딪치면 이 규칙을 따르세요.
+1. 지어내지 않기: 원장님이 입력한 정보에 없는 특정 손님 이야기("30대 중반 분이 오셨는데", "얼마 전에 이런 분이"), 날짜, 대화, 비율·통계("10명 중 7명", "열에 여덟")를 만들지 마세요. 사례가 필요하면 "이런 고민을 가진 분이라면"처럼 유형으로 쓰세요.
+2. 예시 문장 베끼지 않기: 위에 나온 예시 문장은 방향만 참고하고 그대로 쓰지 마세요. 첫 문장은 이 키워드와 이 글의 주제로만 만드세요.
+3. 말버릇 줄이기: "~거든요"는 글 전체에서 3번 이하, "~잖아요"는 2번 이하. "진짜", "솔직히", "사실", "꽤", "생각보다", "핵심"은 각각 1번 이하. 같은 어미를 두 문장 연속으로 쓰지 마세요.
+4. 연도 넣지 않기: "${currentYear}년 지금은", "${currentYear}년 들어" 같은 연도 표현은 쓰지 마세요.
+5. 일반론보다 구체적으로: "포트폴리오를 보세요", "상담을 충분히 받으세요"처럼 어느 샵 글에나 들어갈 말은 한 번만 쓰고, 나머지는 이 시술의 원리·과정·판단 기준처럼 이 글에서만 읽을 수 있는 내용으로 채우세요. 원장님이 입력한 시술 정보와 스토리가 있으면 그것을 우선 활용하세요.
+6. 영어 단어 쓰지 않기: 인스타, 유튜브처럼 한글로 쓰세요.`;
 
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -591,6 +624,12 @@ ${getTitleAlignmentRules(safeSelectedTitle)}`,
     filteredText = filterBannedWords(filteredText);
     // 반영구 대법원 무죄 판결 이후 1인칭 허용 (네이버 정책은 별개라 영업조만 주의)
     // filterFirstPerson 제거 — 1인칭("저는", "제가") 자연스럽게 사용 가능
+
+    const [titleLine, ...bodyLines] = filteredText.trimStart().split(/\r?\n/);
+    const title = titleLine.trim();
+    if (title && bodyLines.some(line => line.trim() === title)) {
+      filteredText = [titleLine, ...bodyLines.filter(line => line.trim() !== title)].join('\n');
+    }
 
     if (!filteredText.trim()) {
       return NextResponse.json({ error: '생성된 본문이 비어있습니다. 다시 시도해주세요.' }, { status: 500 });
