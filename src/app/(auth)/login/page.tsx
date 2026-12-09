@@ -4,10 +4,13 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { openInExternalBrowser } from '@/lib/in-app-browser';
+import ExternalBrowserNotice from '@/components/ExternalBrowserNotice';
 
 export default function LoginPage() {
   const [error, setError] = useState('');
   const [socialLoading, setSocialLoading] = useState(false);
+  const [needsExternalBrowser, setNeedsExternalBrowser] = useState(false);
   const router = useRouter();
   const supabase = createClient();
 
@@ -31,8 +34,15 @@ export default function LoginPage() {
   }, [router, supabase.auth]);
 
   const handleGoogleLogin = async () => {
-    setSocialLoading(true);
     setError('');
+    // 카톡·인스타 안 브라우저에서는 구글이 403으로 막으므로 바깥 브라우저로 넘긴다
+    const external = openInExternalBrowser();
+    if (external === 'redirected') return;
+    if (external === 'manual') {
+      setNeedsExternalBrowser(true);
+      return;
+    }
+    setSocialLoading(true);
 
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -109,6 +119,8 @@ export default function LoginPage() {
             {socialLoading ? '로그인 중...' : 'Google로 시작하기'}
           </button>
         </div>
+
+        {needsExternalBrowser && <ExternalBrowserNotice />}
 
         {error && (
           <p className="mt-3 rounded-full bg-red-500/20 px-4 py-2 text-xs text-red-300">{error}</p>
