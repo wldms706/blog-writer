@@ -10,6 +10,7 @@ export default function SubscribeSuccessPage() {
   const started = useRef(false);
   const [isProcessing, setIsProcessing] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [restoredAmount, setRestoredAmount] = useState<number | null>(null);
 
   useEffect(() => {
     if (started.current) return;
@@ -36,6 +37,7 @@ export default function SubscribeSuccessPage() {
         });
 
         const data = await response.json();
+        if (data?.restored) setRestoredAmount(data.amount ?? 0);
 
         if (!response.ok) {
           throw new Error(data.message || (changingCard ? '카드 변경에 실패했습니다.' : '구독 처리에 실패했습니다.'));
@@ -77,6 +79,18 @@ export default function SubscribeSuccessPage() {
           className="inline-block rounded-full bg-[#3B5CFF] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#2A45E0]"
         >
           다시 시도하기
+        </Link>
+      </div>
+    );
+  }
+
+  if (changingCard && restoredAmount !== null) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-20 text-center">
+        <h1 className="mb-2 text-2xl font-bold text-gray-900">구독이 다시 시작됐어요</h1>
+        <p className="mb-6 text-gray-600">새 카드로 {restoredAmount.toLocaleString()}원이 결제됐어요. 기존 가격 그대로 다음 달부터 새 카드로 자동결제돼요.</p>
+        <Link href="/write" className="inline-block rounded-full bg-[#3B5CFF] px-6 py-2.5 text-sm font-bold text-white">
+          글 작성하러 가기
         </Link>
       </div>
     );

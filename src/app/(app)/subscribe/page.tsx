@@ -79,7 +79,7 @@ PLANS[0].features = [
 const clientKey = process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY || '';
 
 export default function SubscribePage() {
-  const [card, setCard] = useState<{ customerKey: string; company: string | null; number: string | null } | null>(null);
+  const [card, setCard] = useState<{ customerKey: string; company: string | null; number: string | null; paymentFailed?: boolean; amount?: number } | null>(null);
   const [cardError, setCardError] = useState('');
   const [changingCard, setChangingCard] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
@@ -212,12 +212,17 @@ export default function SubscribePage() {
       {(card || cardError) && (
         <section id="payment-card" className="mb-8 rounded-xl border border-gray-200 p-5">
           <h2 className="font-semibold text-gray-900">자동결제 카드</h2>
+          {card?.paymentFailed && (
+            <p className="mt-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              등록된 카드로 자동결제가 되지 않아 구독이 멈췄어요. 카드를 바꾸면 {card.amount?.toLocaleString()}원이 바로 결제되고, 기존 가격 그대로 다시 이용할 수 있어요.
+            </p>
+          )}
           {card && (
             <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
               <p className="text-sm text-gray-600">{card.number || card.company || '등록된 카드'}</p>
               <button type="button" onClick={handleChangeCard} disabled={changingCard || isLoading}
                 className="rounded-full bg-[#3B5CFF] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50">
-                {changingCard ? '카드 인증 요청 중…' : '카드 변경'}
+                {changingCard ? '카드 인증 요청 중…' : card.paymentFailed ? '카드 바꾸고 다시 결제' : '카드 변경'}
               </button>
             </div>
           )}
