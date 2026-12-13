@@ -189,3 +189,52 @@ export function filterBannedWords(text: string): string {
   filtered = filtered.replace(/  +/g, ' ');
   return filtered;
 }
+
+
+// 제목 추천에 쓰는 연예인 목록. 본문에서 연예인 이름이 메인 키워드보다 많으면
+// 네이버가 글을 연예인 글로 분류해 메인 키워드 노출이 떨어진다.
+export const CELEBRITY_NAMES = [
+  '장원영', '배수지', '수지', '아이유', '한소희', '제니', '김지원', '차은우', '송혜교', '전지현',
+  '고윤정', '안유진', '카리나', '윈터', '해린', '민지', '다니엘', '뷔', '정국', '김수현',
+  '변우석', '선우은숙', '이효리', '박보검', '정해인', '송강', '이도현', '김혜윤',
+];
+
+const hasBatchim = (word: string) => {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  return code >= 0 && code <= 11171 && code % 28 !== 0;
+};
+
+/**
+ * 제목에 나온 연예인 이름을 본문에서 메인 키워드 횟수 ÷ 1.5 이하로 줄인다.
+ * 제목의 이름은 그대로 두고, 본문 앞쪽부터 허용 횟수만큼 남긴 뒤 나머지를 바꾼다.
+ */
+export function limitCelebrityMentions(text: string, keyword: string): string {
+  const [titleLine = '', ...rest] = text.split('\n');
+  const compactKeyword = keyword.replace(/\s+/g, '');
+  if (!compactKeyword) return text;
+  const names = CELEBRITY_NAMES
+    .filter(name => titleLine.includes(name) && !compactKeyword.includes(name))
+    // 배수지와 수지처럼 겹치는 이름은 긴 이름만 센다.
+    .filter((name, _, all) => !all.some(other => other !== name && other.includes(name)));
+  if (!names.length) return text;
+
+  let body = rest.join('\n');
+  const mainCount = text.replace(/[ \t]+/g, '').split(compactKeyword).length - 1;
+  for (const name of names) {
+    const total = text.split(name).length - 1;
+    const allowed = Math.max(1, Math.floor(mainCount / 1.5));
+    if (total <= allowed) continue;
+    let keepInBody = Math.max(0, allowed - (titleLine.split(name).length - 1));
+    const josaRe = new RegExp(`${name}(\\s?(?:스타일|눈썹|사진|얘기|이야기|헤어라인|느낌|레퍼런스)|처럼|${hasBatchim(name) ? '(?:은|이|을|과|의|도|만)' : '(?:는|가|를|와|의|도|만)'})?`, 'g');
+    body = body.replace(josaRe, (match, tail: string | undefined) => {
+      if (keepInBody > 0) { keepInBody--; return match; }
+      if (!tail) return '그분';
+      const t = tail.trim();
+      if (/^(스타일|눈썹|사진|얘기|이야기|헤어라인|느낌|레퍼런스)$/.test(t)) return t === '스타일' ? '이 스타일' : `그 ${t}`;
+      if (t === '처럼') return '그 스타일처럼';
+      const map: Record<string, string> = { 은: '은', 는: '은', 이: '이', 가: '이', 을: '을', 를: '을', 과: '과', 와: '과', 의: '의', 도: '도', 만: '만' };
+      return `그분${map[t] ?? t}`;
+    });
+  }
+  return [titleLine, body].join('\n');
+}

@@ -20,6 +20,7 @@ import {
   filterForeignWords,
   filterListBullets,
   filterBannedWords,
+  limitCelebrityMentions,
 } from '@/lib/prompts';
 // analyzeTopBlogs 제거 — 타샵 상호/내용이 복사되는 문제 발생
 
@@ -539,6 +540,9 @@ ${isLargeKeyword(safeKeyword) ? `
     }
 
     const currentYear = new Date().getFullYear();
+    // 서버 시간(UTC)이 아니라 한국 날짜 기준으로 계절을 정한다.
+    const currentMonth = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', month: 'numeric' }).format(new Date()));
+    const currentSeason = [12, 1, 2].includes(currentMonth) ? '겨울' : currentMonth <= 5 ? '봄' : currentMonth <= 8 ? '여름' : '가을';
 
     const fullPrompt = systemPrompt + ownerStoryContext + `\n\n⚠️ 현재 연도: ${currentYear}년
 - 트렌드, 유행, 시기를 언급할 때 반드시 ${currentYear}년 기준으로 작성하세요
@@ -565,7 +569,10 @@ ${JSON.stringify(previousArticles)}
 3. 말버릇 줄이기: "~거든요"는 글 전체에서 3번 이하, "~잖아요"는 2번 이하. "진짜", "솔직히", "사실", "꽤", "생각보다", "핵심"은 각각 1번 이하. 같은 어미를 두 문장 연속으로 쓰지 마세요.
 4. 연도 넣지 않기: "${currentYear}년 지금은", "${currentYear}년 들어" 같은 연도 표현은 쓰지 마세요.
 5. 일반론보다 구체적으로: "포트폴리오를 보세요", "상담을 충분히 받으세요"처럼 어느 샵 글에나 들어갈 말은 한 번만 쓰고, 나머지는 이 시술의 원리·과정·판단 기준처럼 이 글에서만 읽을 수 있는 내용으로 채우세요. 원장님이 입력한 시술 정보와 스토리가 있으면 그것을 우선 활용하세요.
-6. 영어 단어 쓰지 않기: 인스타, 유튜브처럼 한글로 쓰세요.`;
+6. 영어 단어 쓰지 않기: 인스타, 유튜브처럼 한글로 쓰세요.
+7. 후기·손님 말 지어내지 않기: "후기에서 ~라는 말이 많아요", "가족분들이 ~라고 하세요", 따옴표로 옮긴 손님 반응은 원장님이 입력한 후기나 스토리에 그 내용이 있을 때만 쓰세요. 없으면 "이런 결과를 원하는 분이 많아요"처럼 일반적인 바람으로 쓰세요.
+8. 계절 맞추기: 지금은 ${currentMonth}월(${currentSeason})입니다. 계절을 언급한다면 지금 계절만 쓰고, 다른 계절("봄이 되면", "여름이면")로 시작하지 마세요.
+9. 연예인 이름: 제목에 연예인 이름이 있어도 본문에서는 1~2번만 쓰고, 메인 키워드보다 많이 쓰지 마세요.`;
 
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -622,6 +629,7 @@ ${getTitleAlignmentRules(safeSelectedTitle)}`,
     filteredText = filterForeignWords(filteredText);
     filteredText = filterListBullets(filteredText, isRegulatedBusiness);
     filteredText = filterBannedWords(filteredText);
+    filteredText = limitCelebrityMentions(filteredText, typeof keyword === 'string' ? keyword : '');
     // 반영구 대법원 무죄 판결 이후 1인칭 허용 (네이버 정책은 별개라 영업조만 주의)
     // filterFirstPerson 제거 — 1인칭("저는", "제가") 자연스럽게 사용 가능
 

@@ -212,6 +212,11 @@ export default function StepTitleSelect({
             <p className="text-sm font-bold text-white leading-snug">{value}</p>
           </div>
         )}
+        {value && keyword.trim() && !value.replace(/\s+/g, '').includes(keyword.replace(/\s+/g, '')) && (
+          <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-800 animate-fade-in">
+            제목에 키워드 &quot;{keyword.trim()}&quot;가 그대로 들어가 있지 않아요. 제목에 키워드가 정확히 있어야 그 키워드로 검색에 잘 잡혀요.
+          </p>
+        )}
       </div>
     </div>
   );
