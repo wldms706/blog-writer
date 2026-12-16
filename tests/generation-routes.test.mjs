@@ -6,6 +6,8 @@ import ts from 'typescript';
 
 const perspective = {};
 vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/prompts/article-perspective.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:perspective});
+const diversity = {};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/title-diversity.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{exports:diversity});
 const prompts = {
   TREATMENT_CONTEXT_RULES: "시술별 표현 규칙",
   REGULATED_KEYWORDS: [], BRANDING_TYPE_NAMES: {}, TONE_PROMPT_OVERRIDES: {},
@@ -22,7 +24,7 @@ function harness(route,{response={ok:true,json:async()=>({content:[{text:'제목
  const code=ts.transpileModule(fs.readFileSync(new URL(`../src/app/api/${route}/route.ts`,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  vm.runInNewContext(code,{exports,process:{env:{ANTHROPIC_API_KEY:'test'}},console:{log(){},error(){}},Date,
  fetch:async(url,options)=>{requests.push(JSON.parse(options.body));if(networkError)throw Error('network');return response;},
- require(name){if(name==='next/server')return{NextResponse:{json:(data,opts)=>({data,status:opts?.status||200})}};if(name.includes('supabase/server'))return{createClient:async()=>supabase};if(name==='@/lib/usage')return{checkAndIncrementUsage:async(_,consume)=>{usageCalls.push(consume);return{allowed:true,remaining:2,plan:'free'};}};if(name==='@/lib/prompts/article-perspective')return perspective;if(name==='@/lib/prompts')return prompts;throw Error(name);},});
+ require(name){if(name==='next/server')return{NextResponse:{json:(data,opts)=>({data,status:opts?.status||200})}};if(name.includes('supabase/server'))return{createClient:async()=>supabase};if(name==='@/lib/usage')return{checkAndIncrementUsage:async(_,consume)=>{usageCalls.push(consume);return{allowed:true,remaining:2,plan:'free'};}};if(name==='@/lib/prompts/article-perspective')return perspective;if(name==='@/lib/prompts')return prompts;if(name==='@/lib/title-diversity')return diversity;throw Error(name);},});
  return{run:body=>exports.POST({json:async()=>body}),usageCalls,queries,requests};
 }
 const input={contentType:'branding',brandingType:'philosophy',businessCategory:'네일',keyword:'네일'};
@@ -76,6 +78,16 @@ test('title generation rejects practitioner suggestions in customer review mode'
  assert.equal(r.status,200);
  assert(!r.data.titles[0].title.includes('200명'));
  assert.equal(r.data.titles[1].title,'속눈썹펌 방문 전 고민했던 점');
+});
+
+test('title regeneration filters previous suggestions and equivalent titles in the same batch', async () => {
+ const titles = ['잠실눈썹, 디자인 상담 기준', '잠실 눈썹 디자인 상담 기준!', '잠실눈썹, 색 고르는 법', '잠실눈썹 색 고르는 법?'];
+ const h = harness('generate-titles', {
+  response: {ok:true,json:async()=>({content:[{text:JSON.stringify({titles:titles.map(title=>({title,style:'정보형'}))})}]})},
+ });
+ const result = await h.run({keyword:'잠실눈썹',previousTitles:['잠실눈썹 디자인 상담 기준']});
+ assert.equal(result.status,200);
+ assert.deepEqual(Array.from(result.data.titles, ({title})=>title), ['잠실눈썹, 색 고르는 법']);
 });
 
 test('article generation keeps the title once when the model repeats it in the body', async () => {

@@ -62,6 +62,7 @@ export default function StepTitleSelect({
           seoStyle,
           brandingType,
           brandingInfo,
+          previousTitles: titles.map(({ title }) => title),
         }),
       });
 

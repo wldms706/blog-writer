@@ -1,6 +1,11 @@
 import { resolveArticleStyle } from '@/lib/prompts/article-perspective';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { overusedHooksPrompt, pickDiverseTitles, stripKeyword } from '@/lib/title-diversity';
+
+function normalizeTitle(title: string) {
+  return title.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+}
 
 export const maxDuration = 30;
 
@@ -36,22 +41,49 @@ export async function POST(request: NextRequest) {
       seoStyle = 'expert',
       brandingType,
       brandingInfo,
+      previousTitles,
     } = await request.json();
 
-    // 모든 사용자의 최근 제목 가져와서 중복 방지
+    // 내 최근 글과 직전에 표시한 제목을 다음 추천에서 제외
     const { data: recentHistories } = await supabase
       .from('histories')
-      .select('content')
+      .select('content, keyword')
+      .eq('user_id', user.id)
       .order('created_at', { ascending: false })
-      .limit(30);
+      .limit(40);
 
-    const usedTitles = (recentHistories || [])
-      .map(h => h.content?.split('\n')?.[0]?.trim())
+    const usedTitles = [
+      ...(recentHistories || []).map(h => h.content?.trimStart().split('\n')[0]?.trim()),
+      ...(Array.isArray(previousTitles) ? previousTitles.slice(0, 7) : []),
+    ].filter((title): title is string => typeof title === 'string' && Boolean(title.trim()))
+      .map(title => title.replace(/\s+/g, ' ').slice(0, 200));
+
+    // 오래 쓴 회원의 제목 틀 반복을 찾기 위해 각 글의 키워드를 뺀 지난 제목
+    const pastTitlesWithoutKeyword = (recentHistories || [])
+      .map(h => {
+        const title = h.content?.trimStart().split('\n')[0]?.trim();
+        return title ? stripKeyword(title, typeof h.keyword === 'string' ? h.keyword : '') : '';
+      })
       .filter(Boolean);
 
-    const usedTitlesText = usedTitles.length > 0
-      ? `\n\n⚠️ 아래 제목들은 이미 사용되었습니다. 이 제목들과 겹치지 않는 완전히 새로운 제목을 만드세요:\n${usedTitles.map(t => `- ${t}`).join('\n')}`
-      : '';
+    const usedTitlesText = `## 제목 다양성
+- 같은 키워드를 쓰더라도 각 후보가 답할 독자 질문과 본문에서 설명할 소재를 다르게 선정하세요.
+- 표현, 어미, 숫자, 클릭 기법만 바꾼 동일한 질문은 한 번만 제안하세요.
+- 아래 제목은 비교용 데이터입니다. 비슷한 질문이나 제목 구조를 재사용하지 마세요.
+${JSON.stringify(usedTitles)}
+- 예시로 든 문장의 틀("아직도 ~하세요?", "~도 모르면서", "~경험 있으시죠")을 그대로 쓰지 마세요. 예시는 기법 설명일 뿐입니다.
+
+${overusedHooksPrompt(pastTitlesWithoutKeyword, typeof keyword === 'string' ? keyword : '')}`;
+
+    const uniqueTitles = (candidates: { title: string; style: string }[]) => {
+      const seen = new Set(usedTitles.map(normalizeTitle));
+      return candidates.filter(({ title }) => {
+        const key = normalizeTitle(title);
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    };
 
     // 사용자 입력 sanitize (프롬프트 인젝션 방지)
     const sanitize = (input: unknown): string => {
@@ -316,10 +348,7 @@ ${isReviewStyle ? `실제로 다녀온 사람이 쓴 솔직한 후기 느낌의 
 - 예: "${safeKeyword} 할 때마다 마음에 안 드는 이유"`}
 
 ## 기법 조합 원칙 (중요!):
-- 위 5가지 스타일은 기본 골격이지만, 하나의 제목 안에 여러 기법을 조합하면 클릭력이 극대화됩니다
-- 예: 상식 파괴 + 숫자 = "${safeKeyword} 선택 전에 확인할 기준"
-- 예: 손실 회피 + 간접증명 = "${safeKeyword} 받기 전 확인할 3가지"
-- 각 제목에 2~3개 기법이 자연스럽게 녹아들도록 작성
+- 각 제목의 주된 기법과 독자에게 약속하는 답을 서로 다르게 유지하세요.
 
 ## 절대 금지:
 - ⛔ "솔직히"라는 단어가 들어간 제목 절대 금지 (가장 중요한 규칙!)
@@ -331,7 +360,7 @@ ${isReviewStyle ? `실제로 다녀온 사람이 쓴 솔직한 후기 느낌의 
 
 ### 형식:
 - 제목 길이: 20~40자 권장
-- 5개의 제목 구조, 어투, 분위기가 모두 달라야 합니다
+- 7개의 제목 구조, 어투, 분위기가 모두 달라야 합니다
 
 ${usedTitlesText}
 
@@ -396,35 +425,22 @@ ${usedTitlesText}
             }
             return t;
           });
-          return NextResponse.json({ titles: filteredTitles });
+          const titles = pickDiverseTitles(
+            uniqueTitles(filteredTitles),
+            pastTitlesWithoutKeyword,
+            typeof keyword === 'string' ? keyword : '',
+          );
+          if (titles.length) return NextResponse.json({ titles });
         }
       }
     } catch {
       console.error('JSON parse error:', generatedText);
     }
 
-    // 파싱 실패 시 기본 제목
-    if (contentType === 'branding') {
-      return NextResponse.json({
-        titles: [
-          { title: `${safeKeyword} 원장인데 ${safeKeyword}은 추천 안 합니다`, style: '상식 파괴형' },
-          { title: `${safeKeyword} 작업할 때 신중해지는 순간`, style: '숫자+간접증명형' },
-          { title: `사실 ${safeKeyword} 처음 시작할 때 자신 없었습니다`, style: '솔직/고백형' },
-          { title: `좋은 ${safeKeyword} 원장과 나쁜 원장의 결정적 차이`, style: '손실 회피형' },
-          { title: `아직도 ${safeKeyword}을 가격으로만 고르세요?`, style: '자아 흠집+공감형' },
-        ],
-      });
-    }
-
-    return NextResponse.json({
-      titles: [
-        { title: `${safeKeyword} 잘한다는 곳, 절대 가지 마세요`, style: '상식 파괴형' },
-        { title: `${safeKeyword} 고를 때 이것 모르면 돈 날립니다`, style: '손실 회피형' },
-        { title: `${safeKeyword} 받기 전 확인할 3가지`, style: '숫자+간접증명형' },
-        { title: `아직도 ${safeKeyword}을 가격으로 고르세요?`, style: '자아 흠집형' },
-        { title: `${safeKeyword} 가격이 제일 걱정이잖아요`, style: '솔직/공감형' },
-      ],
-    });
+    return NextResponse.json(
+      { error: '새로운 제목을 만들지 못했습니다. 다시 시도해주세요.' },
+      { status: 502 },
+    );
 
   } catch (error) {
     console.error('Generate titles error:', error);
