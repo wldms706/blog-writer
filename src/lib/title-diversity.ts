@@ -131,3 +131,78 @@ export function overusedHooksPrompt(pastTitles: string[], keyword: string) {
 오래 쓴 원장님들이 "제목이 다 똑같다"고 느끼는 원인입니다. 아래 표현과 구조는 한 번도 쓰지 말고, 다른 질문과 다른 문장 구조로 만드세요.
 ${overused.map(h => `- ${h.label} (최근 제목 ${pastTitles.length}개 중 ${h.count}번)`).join('\n')}`;
 }
+
+// ── 제목 종류 돌려쓰기 ──────────────────────────────────────────
+// 예전에는 매번 같은 7가지 종류(상식 파괴·손실 회피·숫자·자아 흠집·연예인·비교·공감)로만 만들어서
+// 추천 화면을 열 때마다 비슷한 7개가 나왔다. 종류를 늘리고 매번 7가지를 무작위로 고른다.
+// 예시 문장은 AI가 그대로 베끼므로 넣지 않고 방향만 준다.
+
+interface TitleType {
+  style: string;
+  guide: string;
+  reviewOk: boolean; // 고객 후기형 글에도 쓸 수 있는지
+}
+
+const TITLE_TYPES: TitleType[] = [
+  { style: '상식 파괴형', guide: '사람들이 당연하다고 여기는 생각 하나를 정반대로 뒤집어 "왜?"를 만든다.', reviewOk: true },
+  { style: '손실 회피형', guide: '모르고 넘어가면 손해 보는 지점 하나를 짚는다. 겁주기보다 구체적인 손해를 말한다.', reviewOk: true },
+  { style: '숫자형', guide: '본문에서 실제로 설명할 항목 개수를 숫자로 쓴다(2~7). 경력·고객 수 같은 숫자는 지어내지 않는다.', reviewOk: true },
+  { style: '가벼운 도발형', guide: '독자의 선택 습관을 가볍게 건드린다. "아직도", "~도 모르면서"는 쓰지 말고 다른 말로 만든다.', reviewOk: false },
+  { style: '트렌드형', guide: '지금 유행하는 스타일·분위기와 키워드를 잇는다. 연예인 이름을 쓴다면 아래 목록에서 하나만, 메인 키워드 뒤에 쓴다.', reviewOk: true },
+  { style: '비교형', guide: '독자가 실제로 고민하는 구체적인 선택지 두 개를 맞세운다(기법, 색, 모양, 시기 등).', reviewOk: true },
+  { style: '공감형', guide: '독자가 겪었을 법한 장면 하나를 콕 집는다. "경험 있으시죠"처럼 흔한 끝말은 피한다.', reviewOk: false },
+  { style: '질문 답변형', guide: '손님이 상담에서 실제로 할 법한 질문 한 문장을 그대로 제목으로 쓰고, 답이 있다는 걸 예고한다.', reviewOk: true },
+  { style: '과정 공개형', guide: '상담·디자인·시술·마무리 중 한 단계를 골라, 그 단계에서 무엇을 하는지 보여준다.', reviewOk: true },
+  { style: '오해 바로잡기형', guide: '이 시술에 대해 자주 듣는 말 하나를 짚고, 실제로는 어떤지 알려준다고 예고한다.', reviewOk: true },
+  { style: '대상 콕 집기형', guide: '처음 받는 사람, 직장인, 남자, 수정이 필요한 사람처럼 특정 독자 한 부류를 부른다.', reviewOk: true },
+  { style: '계절형', guide: '지금 계절과 시기(이번 달)에 이 시술을 받을 때 달라지는 점을 다룬다.', reviewOk: true },
+  { style: '결과 장면형', guide: '받고 난 뒤의 일상 장면을 구체적으로 그린다(세수 후, 출근 전, 사진 찍을 때 등).', reviewOk: true },
+  { style: '체크 질문형', guide: '상담 전에 독자가 직접 물어보거나 확인해 볼 질문을 제목으로 만든다.', reviewOk: true },
+  { style: '기준 공개형', guide: '이 시술을 할 때 보는 판단 기준 하나를 3인칭으로 드러낸다("원장이 먼저 보는 것"). 1인칭은 쓰지 않는다.', reviewOk: false },
+];
+
+const REVIEW_TYPE: TitleType = { style: '방문 후기형', guide: '직접 다녀온 사람의 말투로, 받으면서 기억에 남은 점 하나를 담는다. "솔직히"는 쓰지 않는다.', reviewOk: true };
+
+// 제목이 다룰 소재. 지금까지 "고르는 법·후회" 쪽으로만 몰렸다.
+const TITLE_ANGLES = [
+  '상담할 때', '디자인·모양 정하기', '색·톤 고르기', '시술 과정', '시술 직후 관리', '유지 기간과 변화',
+  '리터치·다시 받을 때', '가격이 다른 이유', '처음 받기 전 준비', '나에게 맞는지 판단', '수정·커버가 필요할 때', '일상에서 달라지는 점',
+];
+
+const CELEBRITIES_FOR_TITLES = '장원영, 수지, 아이유, 한소희, 제니, 김지원, 차은우, 송혜교, 전지현, 고윤정, 안유진, 카리나, 김수현, 변우석, 이효리';
+
+function shuffle<T>(items: T[], rng: () => number) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/** 매번 다른 7가지 제목 종류와 소재를 골라 프롬프트 문단과 JSON 예시를 만든다. */
+export function buildTitleTypesPrompt(options: { keyword: string; isReviewStyle: boolean; month: number; rng?: () => number }) {
+  const rng = options.rng ?? Math.random;
+  const pool = TITLE_TYPES.filter(t => !options.isReviewStyle || t.reviewOk);
+  const picked = options.isReviewStyle
+    ? [REVIEW_TYPE, ...shuffle(pool, rng).slice(0, 6)]
+    : shuffle(pool, rng).slice(0, 7);
+  const angles = shuffle(TITLE_ANGLES, rng);
+  const types = shuffle(picked, rng).map((type, i) => ({ ...type, angle: angles[i % angles.length] }));
+
+  const sections = types.map((t, i) => {
+    const extra = t.style === '트렌드형' ? `\n- 쓸 수 있는 연예인: ${CELEBRITIES_FOR_TITLES} (키워드와 어울리는 사람만, 없으면 연예인 없이)` : '';
+    const season = t.style === '계절형' ? `\n- 지금은 ${options.month}월입니다.` : '';
+    return `### 제목 ${i + 1} — ${t.style} · 소재: ${t.angle}\n- ${t.guide}\n- 이 제목은 "${t.angle}"에 대한 내용으로 만드세요.${extra}${season}`;
+  }).join('\n\n');
+
+  const text = `## 핵심 규칙: 이번에는 아래 7가지 종류로 하나씩 만드세요 (종류와 소재는 매번 바뀝니다)
+- 7개 제목은 문장 구조, 끝맺음, 독자에게 약속하는 답이 모두 달라야 합니다.
+- 메인 키워드 "${options.keyword}"는 모든 제목의 앞쪽에 정확히 넣으세요.
+- 같은 끝말("~합니다", "~이유", "~할까요?")을 두 제목 이상에서 쓰지 마세요.
+
+${sections}`;
+
+  const json = `{\n  "titles": [\n${types.map(t => `    {"title": "${t.style} 제목", "style": "${t.style}"}`).join(',\n')}\n  ]\n}`;
+  return { text, json, styles: types.map(t => t.style) };
+}

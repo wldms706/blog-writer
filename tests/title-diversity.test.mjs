@@ -55,3 +55,20 @@ test('never returns fewer than the minimum when everything overlaps', () => {
 test('new members with few titles get no restriction', () => {
   assert.equal(d.findOverusedHooks(past.slice(0, 5), '광주 눈썹문신').length, 0);
 });
+
+test('title types rotate between requests and keep seven kinds', () => {
+  const seeded = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const a = d.buildTitleTypesPrompt({ keyword: '광주 눈썹문신', isReviewStyle: false, month: 12, rng: seeded(1) });
+  const b = d.buildTitleTypesPrompt({ keyword: '광주 눈썹문신', isReviewStyle: false, month: 12, rng: seeded(7) });
+  assert.equal(a.styles.length, 7);
+  assert.equal(new Set(a.styles).size, 7);
+  assert.notDeepEqual(Array.from(a.styles).sort(), Array.from(b.styles).sort());
+  assert.ok(!/아직도 \$|잘한다는 곳, 절대/.test(a.text));
+  JSON.parse(a.json);
+});
+
+test('review style always keeps a visit review title and no practitioner-only types', () => {
+  const r = d.buildTitleTypesPrompt({ keyword: '잠실 속눈썹펌', isReviewStyle: true, month: 12, rng: () => 0.3 });
+  assert.ok(r.styles.includes('방문 후기형'));
+  assert.ok(!r.styles.includes('기준 공개형'));
+});
