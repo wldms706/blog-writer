@@ -15,7 +15,7 @@ const prompts = {
   SEO_REVIEW_STYLE_PROMPT: '시술자 관점', SEO_EXPERIENCE_PROMPT: '고객 관점', SEO_HUMAN_PROMPT: '원장 관점',
   getRandomDiversityKit:()=>({}),getExperienceDiversityKit:()=>({}),isLargeKeyword:()=>false,
   filterMedicalTerms: t=>t, filterForeignWords:t=>t, filterListBullets:t=>t,
-  filterBannedWords:t=>t, filterFirstPerson:t=>t, limitCelebrityMentions:t=>t,
+  filterBannedWords:t=>t, filterFirstPerson:t=>t, limitCelebrityMentions:t=>t, limitKeywordMentions:t=>t,
 };
 function harness(route,{response={ok:true,json:async()=>({content:[{text:'제목\n\n완성된 본문.'}]})},networkError=false,saveError=false}={}) {
  const usageCalls=[],queries=[],requests=[];

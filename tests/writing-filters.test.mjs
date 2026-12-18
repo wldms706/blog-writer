@@ -34,3 +34,18 @@ test('celebrity names are capped below the main keyword count', () => {
   assert.match(out, /그분이 좋아요/);
   assert.equal(limitCelebrityMentions('수지눈썹문신 수지 스타일\n수지 수지 수지', '수지눈썹문신'), '수지눈썹문신 수지 스타일\n수지 수지 수지');
 });
+
+test('main keyword appears exactly three times in the body, title excluded', () => {
+  const { limitKeywordMentions, splitKeywordRegion } = f;
+  assert.equal(splitKeywordRegion('진천남자눈썹문신').region, '진천');
+  assert.equal(splitKeywordRegion('덕계 속눈썹펌').detail, '속눈썹펌');
+  const kw = '진천남자눈썹문신';
+  const text = `${kw} 비싼 데\n\n${kw} 쪽으로 문의\n\n${kw}을 고민하는 분\n\n진천에서 남자 눈썹문신을 받겠다고\n\n${kw}, 마무리`;
+  const out = limitKeywordMentions(text, kw);
+  const body = out.split('\n').slice(1).join('\n');
+  assert.equal((body.match(/진천\s*(에서\s*)?남자\s*눈썹\s*문신/g) || []).length, 3);
+  assert.ok(out.startsWith(`${kw} 비싼 데`));
+  assert.ok(body.includes(`${kw} 쪽으로 문의`));
+  assert.ok(body.endsWith(`${kw}, 마무리`));
+  assert.equal(limitKeywordMentions(`${kw}\n${kw} ${kw} ${kw}`, kw), `${kw}\n${kw} ${kw} ${kw}`);
+});

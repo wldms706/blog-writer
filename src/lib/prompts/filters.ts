@@ -238,3 +238,40 @@ export function limitCelebrityMentions(text: string, keyword: string): string {
   }
   return [titleLine, body].join('\n');
 }
+
+// ── 본문 키워드 횟수 제한 ─────────────────────────────────────────
+// 제목은 빼고 본문에 메인 키워드(지역+시술명, 띄어 쓴 변형 포함)가 maxCount번만 남게 한다.
+// 넘치면 첫 번째·마지막·가운데를 남기고 나머지는 지역을 뺀 시술명으로 바꾼다.
+const DETAIL_STARTS = ['남자', '여자', '자연', '속눈썹', '눈썹', '아이라인', '입술', '헤어라인', '두피', '반영구', '네일', '젤', '패디', '피부', '여드름', '모공', '헤어', '머리', '염색', '탈색', '왁싱', '브라질리언', '메이크업', '콤보', '엠보', '래쉬', 'SMP', '탈모', '문신', '펌'];
+
+export function splitKeywordRegion(keyword: string): { region: string; detail: string } {
+  const compact = keyword.replace(/\s+/g, '');
+  let idx = -1;
+  for (const word of DETAIL_STARTS) {
+    const i = compact.indexOf(word, 2);
+    if (i >= 2 && (idx === -1 || i < idx)) idx = i;
+  }
+  if (idx === -1) idx = Math.min(2, compact.length);
+  return { region: compact.slice(0, idx), detail: compact.slice(idx) };
+}
+
+const escapeChars = (s: string) => [...s].map(ch => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*');
+
+export function limitKeywordMentions(text: string, keyword: string, maxCount = 3): string {
+  const { region, detail } = splitKeywordRegion(keyword);
+  if (!region || !detail) return text;
+  const newline = text.indexOf('\n');
+  if (newline === -1) return text;
+  const title = text.slice(0, newline);
+  const body = text.slice(newline);
+  const pattern = new RegExp(`${escapeChars(region)}(?:\\s*(?:에서|의))?\\s*${escapeChars(detail)}`, 'g');
+  const matches = [...body.matchAll(pattern)];
+  if (matches.length <= maxCount) return text;
+  const keep = new Set<number>([0, matches.length - 1]);
+  const middle = Math.floor((matches.length - 1) / 2);
+  for (let offset = 0; keep.size < maxCount && offset < matches.length; offset++) {
+    for (const i of [middle - offset, middle + offset]) if (i > 0 && i < matches.length - 1 && keep.size < maxCount) keep.add(i);
+  }
+  let i = -1;
+  return title + body.replace(pattern, (m) => (++i, keep.has(i) ? m : detail));
+}

@@ -21,6 +21,7 @@ import {
   filterListBullets,
   filterBannedWords,
   limitCelebrityMentions,
+  limitKeywordMentions,
 } from '@/lib/prompts';
 // analyzeTopBlogs 제거 — 타샵 상호/내용이 복사되는 문제 발생
 
@@ -274,9 +275,10 @@ ${safeSelectedTitle ? `제목은 "${safeSelectedTitle}"을 그대로 사용하�
 ⚠️⚠️⚠️ 키워드 "${safeKeyword}" 배치 (네이버 노출 핵심 — 이 규칙을 어기면 글 전체 거부):
 - 제목에 반드시 "${safeKeyword}" 1회 포함 (필수)
 - 본문 첫 2~3문장 이내에 "${safeKeyword}" 1회 (필수 — 없으면 거부)
-- 본문 중간에 "${safeKeyword}" 2회 분산 배치 (필수)
+- 본문 중간에 "${safeKeyword}" 1회 (필수)
 - 본문 마지막 2~3문장 이내에 "${safeKeyword}" 1회 (필수 — 없으면 거부)
-- 합계: 본문에 "${safeKeyword}"가 최소 4회, 최대 6회 등장해야 함
+- 합계: 제목을 빼고 본문에 "${safeKeyword}"가 정확히 3회만 등장해야 함 (4회 이상 금지)
+- 지역과 시술명을 띄어 쓴 변형(예: "지역에서 시술명")도 1회로 칩니다. 나머지 자리에서는 지역을 빼고 시술명만 쓰세요
 - "${safeKeyword}"를 정확히 그대로 써야 함 (띄어쓰기, 순서 변경 금지)
 
 ⚠️ 마크다운 절대 금지. 순수 텍스트로만 작성하세요.
@@ -324,7 +326,7 @@ ${safeSelectedTitle ? `제목: ${safeSelectedTitle}` : ''}
 
 ${safeCustomPurpose ? `⚠️ 반드시 전달할 내용: ${safeCustomPurpose}\n` : ''}${safeTreatmentInfo ? `⚠️ 반드시 포함할 시술 정보: ${safeTreatmentInfo}\n` : ''}${shopInfoText ? `⚠️ 가게 정보 (자연스럽게 글 안에 녹이세요):\n${shopInfoText}\n${shopPhotoGuideText}\n` : ''}
 
-⚠️ 키워드 "${safeKeyword}" 4~6회 (통째로) + 쪼개서 2~3회 자연스럽게 분산
+⚠️ 키워드 "${safeKeyword}"는 제목을 빼고 본문에 정확히 3회만 (도입 1회, 중간 1회, 마무리 1회). 다른 자리에서는 지역 없이 시술명만
 ⚠️ 본문 1500자 이상 (편집가이드 제외)
 ⚠️ 마크다운 금지, 순수 텍스트만`;
       } else if (isRegulatedBusiness && !useExperienceStyle) {
@@ -514,19 +516,19 @@ ${safeSelectedTitle ? `첫 줄: ${safeSelectedTitle}
 ${isLargeKeyword(safeKeyword) ? `
 ⚠️ 키워드 "${safeKeyword}" 배치 필수 (큰 지역 키워드):
 - 제목에 반드시 1회 포함
-- 본문에 "${safeKeyword}"를 정확히 5~7회만 언급 (8회 이상 절대 금지)
+- 제목을 빼고 본문에 "${safeKeyword}"를 정확히 3회만 언급 (4회 이상 절대 금지)
 - 배치 규칙 (반드시 골고루 분산):
   ① 도입부 (첫 2~3문장 내) — 반드시 1회
-  ② 본문 중간 — 반드시 2~3회 분산
+  ② 본문 중간 — 반드시 1회
   ③ 마무리 (마지막 2~3문장 내) — 반드시 1회
 - 한 문단에 2회 이상 몰아넣기 절대 금지
 ` : `
 ⚠️⚠️⚠️ 키워드 "${safeKeyword}" 배치 (네이버 노출 핵심 — 이 규칙 어기면 글 전체 거부):
 - 제목에 반드시 "${safeKeyword}" 1회 포함 (필수)
-- 본문에 "${safeKeyword}"가 최소 4회, 최대 6회 등장해야 함
+- 제목을 빼고 본문에 "${safeKeyword}"가 정확히 3회만 등장해야 함 (4회 이상 금지)
 - 배치 규칙 (반드시 골고루 분산):
   ① 도입부 (첫 2~3문장 내) — 반드시 1회
-  ② 본문 중간 — 반드시 2회 분산
+  ② 본문 중간 — 반드시 1회
   ③ 마무리 (마지막 2~3문장 내) — 반드시 1회
 - 한 문단에 2회 이상 몰아넣기 절대 금지
 - "${safeKeyword}"를 정확히 그대로 써야 함 (띄어쓰기, 순서 변경 금지)
@@ -630,6 +632,7 @@ ${getTitleAlignmentRules(safeSelectedTitle)}`,
     filteredText = filterListBullets(filteredText, isRegulatedBusiness);
     filteredText = filterBannedWords(filteredText);
     filteredText = limitCelebrityMentions(filteredText, typeof keyword === 'string' ? keyword : '');
+    filteredText = limitKeywordMentions(filteredText, typeof keyword === 'string' ? keyword : '');
     // 반영구 대법원 무죄 판결 이후 1인칭 허용 (네이버 정책은 별개라 영업조만 주의)
     // filterFirstPerson 제거 — 1인칭("저는", "제가") 자연스럽게 사용 가능
 
