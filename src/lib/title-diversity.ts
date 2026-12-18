@@ -155,8 +155,7 @@ const TITLE_TYPES: TitleType[] = [
   { style: '과정 공개형', guide: '상담·디자인·시술·마무리 중 한 단계를 골라, 그 단계에서 무엇을 하는지 보여준다.', reviewOk: true },
   { style: '오해 바로잡기형', guide: '이 시술에 대해 자주 듣는 말 하나를 짚고, 실제로는 어떤지 알려준다고 예고한다.', reviewOk: true },
   { style: '대상 콕 집기형', guide: '처음 받는 사람, 직장인, 남자, 수정이 필요한 사람처럼 특정 독자 한 부류를 부른다.', reviewOk: true },
-  { style: '계절형', guide: '지금 계절과 시기(이번 달)에 이 시술을 받을 때 달라지는 점을 다룬다.', reviewOk: true },
-  { style: '결과 장면형', guide: '받고 난 뒤의 일상 장면을 구체적으로 그린다(세수 후, 출근 전, 사진 찍을 때 등).', reviewOk: true },
+  { style: '결과 장면형', guide: '받고 난 뒤 달라지는 일상 장면 하나를 3인칭으로 그린다. "~했어요" 같은 1인칭 경험담은 쓰지 않는다.', reviewOk: true },
   { style: '체크 질문형', guide: '상담 전에 독자가 직접 물어보거나 확인해 볼 질문을 제목으로 만든다.', reviewOk: true },
   { style: '기준 공개형', guide: '이 시술을 할 때 보는 판단 기준 하나를 3인칭으로 드러낸다("원장이 먼저 보는 것"). 1인칭은 쓰지 않는다.', reviewOk: false },
 ];
@@ -164,10 +163,27 @@ const TITLE_TYPES: TitleType[] = [
 const REVIEW_TYPE: TitleType = { style: '방문 후기형', guide: '직접 다녀온 사람의 말투로, 받으면서 기억에 남은 점 하나를 담는다. "솔직히"는 쓰지 않는다.', reviewOk: true };
 
 // 제목이 다룰 소재. 지금까지 "고르는 법·후회" 쪽으로만 몰렸다.
-const TITLE_ANGLES = [
-  '상담할 때', '디자인·모양 정하기', '색·톤 고르기', '시술 과정', '시술 직후 관리', '유지 기간과 변화',
-  '리터치·다시 받을 때', '가격이 다른 이유', '처음 받기 전 준비', '나에게 맞는지 판단', '수정·커버가 필요할 때', '일상에서 달라지는 점',
-];
+const COMMON_ANGLES = ['상담할 때', '시술 과정', '시술 직후 관리', '가격이 다른 이유', '처음 받기 전 준비', '나에게 맞는지 판단', '일상에서 달라지는 점'];
+
+// 업종마다 실제로 고민하는 소재가 달라서 업종별로 나눈다 (반영구 소재가 속눈썹·네일에 섞이지 않게)
+const CATEGORY_ANGLES: Record<string, string[]> = {
+  'semi-permanent': ['디자인·모양 정하기', '색·톤 고르기', '유지 기간과 변화', '리터치·다시 받을 때', '수정·커버가 필요할 때'],
+  eyelash: ['컬 모양·컬 정도 고르기', '내 속눈썹 길이·상태', '눈 모양에 맞는 컬', '유지 기간과 풀리는 과정', '다음 시술 주기', '손상·영양 걱정', '연장과 펌의 차이'],
+  nail: ['디자인 고르기', '색 고르기', '유지 기간과 들뜸', '제거·교체할 때', '손톱 손상 걱정', '젤과 일반의 차이'],
+  skin: ['피부 고민별 관리', '관리 주기', '관리 후 피부 변화', '집에서 하는 관리와의 차이', '피부 타입 확인'],
+  hair: ['스타일 고르기', '색 고르기', '유지 기간과 변화', '손상 걱정', '얼굴형에 맞는 스타일'],
+  waxing: ['부위별 차이', '통증 걱정', '다음 시술 주기', '피부 트러블 걱정', '면도와의 차이'],
+  scalp: ['밀도·톤 정하기', '헤어라인 디자인', '유지 기간과 변화', '리터치·다시 받을 때', '탈모 단계별 차이'],
+  makeup: ['얼굴형·피부톤에 맞는 메이크업', '행사별 분위기', '유지력', '사진에 나오는 모습'],
+};
+
+function anglesFor(category?: string) {
+  const key = (category || '').trim();
+  const specific = CATEGORY_ANGLES[key]
+    ?? Object.entries({ '반영구': 'semi-permanent', '눈썹': 'semi-permanent', '속눈썹': 'eyelash', '네일': 'nail', '피부': 'skin', '헤어': 'hair', '왁싱': 'waxing', '두피': 'scalp', '메이크업': 'makeup' })
+      .filter(([word]) => key.includes(word)).map(([, k]) => CATEGORY_ANGLES[k])[0];
+  return [...COMMON_ANGLES, ...(specific ?? [])];
+}
 
 const CELEBRITIES_FOR_TITLES = '장원영, 수지, 아이유, 한소희, 제니, 김지원, 차은우, 송혜교, 전지현, 고윤정, 안유진, 카리나, 김수현, 변우석, 이효리';
 
@@ -181,17 +197,18 @@ function shuffle<T>(items: T[], rng: () => number) {
 }
 
 /** 매번 다른 7가지 제목 종류와 소재를 골라 프롬프트 문단과 JSON 예시를 만든다. */
-export function buildTitleTypesPrompt(options: { keyword: string; isReviewStyle: boolean; month: number; rng?: () => number }) {
+export function buildTitleTypesPrompt(options: { keyword: string; isReviewStyle: boolean; month: number; category?: string; rng?: () => number }) {
   const rng = options.rng ?? Math.random;
   const pool = TITLE_TYPES.filter(t => !options.isReviewStyle || t.reviewOk);
   const picked = options.isReviewStyle
     ? [REVIEW_TYPE, ...shuffle(pool, rng).slice(0, 6)]
     : shuffle(pool, rng).slice(0, 7);
-  const angles = shuffle(TITLE_ANGLES, rng);
+  const angles = shuffle(anglesFor(options.category), rng);
   const types = shuffle(picked, rng).map((type, i) => ({ ...type, angle: angles[i % angles.length] }));
 
   const sections = types.map((t, i) => {
-    const extra = t.style === '트렌드형' ? `\n- 쓸 수 있는 연예인: ${CELEBRITIES_FOR_TITLES} (키워드와 어울리는 사람만, 없으면 연예인 없이)` : '';
+    const celebOk = ['semi-permanent', 'makeup', 'hair'].includes((options.category || '').trim()) || /반영구|눈썹문신|메이크업|헤어/.test(options.category || '');
+    const extra = t.style === '트렌드형' && !celebOk ? '\n- 연예인 이름은 쓰지 말고, 요즘 많이 찾는 분위기·스타일로 만드세요.' : t.style === '트렌드형' ? `\n- 쓸 수 있는 연예인: ${CELEBRITIES_FOR_TITLES} (키워드와 어울리는 사람만, 없으면 연예인 없이)` : '';
     const season = t.style === '계절형' ? `\n- 지금은 ${options.month}월입니다.` : '';
     return `### 제목 ${i + 1} — ${t.style} · 소재: ${t.angle}\n- ${t.guide}\n- 이 제목은 "${t.angle}"에 대한 내용으로 만드세요.${extra}${season}`;
   }).join('\n\n');
@@ -200,6 +217,11 @@ export function buildTitleTypesPrompt(options: { keyword: string; isReviewStyle:
 - 7개 제목은 문장 구조, 끝맺음, 독자에게 약속하는 답이 모두 달라야 합니다.
 - 메인 키워드 "${options.keyword}"는 모든 제목의 앞쪽에 정확히 넣으세요.
 - 같은 끝말("~합니다", "~이유", "~할까요?")을 두 제목 이상에서 쓰지 마세요.
+- 키워드 바로 뒤에 쉼표(,)를 찍는 제목은 7개 중 2개까지만 만드세요.
+- 제목은 띄어쓰기 포함 35자 안쪽으로 짧게 쓰세요.
+- 이 업종("${options.category || '미정'}")·이 시술에 실제로 맞는 내용만 쓰세요. 다른 시술에서 쓰는 말(예: 속눈썹펌에 "색", "리터치", "디자인")을 끌어오지 마세요.
+- 손님 말이나 경험담("~했다는 분들", "~들 이야기")은 지어내지 마세요.
+- 확실하지 않은 효과나 주장("~일수록 더 잘 됩니다")은 쓰지 마세요.
 
 ${sections}`;
 

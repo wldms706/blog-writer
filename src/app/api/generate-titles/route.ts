@@ -212,6 +212,7 @@ ${usedTitlesText}
       // 매번 다른 7가지 제목 종류와 소재 (한국 날짜 기준 월)
       const titleTypes = buildTitleTypesPrompt({
         keyword: safeKeyword,
+        category: safeBusinessCategory,
         isReviewStyle,
         month: Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', month: 'numeric' }).format(new Date())),
       });
