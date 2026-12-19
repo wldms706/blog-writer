@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>블로그라이터 — 네이버 블로그 채우기</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"></span>
+        <div>
+          <div class="brand-name">블로그라이터</div>
+          <div class="brand-sub">네이버 블로그 자동 채우기 · v0.1.0</div>
+        </div>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="card">
+        <label class="field">
+          <span class="label">네이버 블로그 아이디</span>
+          <input id="blogId" type="text" placeholder="예: myblog (blog.naver.com/myblog)" autocomplete="off" spellcheck="false" />
+        </label>
+        <p class="hint">글쓰기 화면(<code>blog.naver.com/아이디/postwrite</code>)을 열 때 사용해요.</p>
+      </section>
+
+      <section class="card">
+        <div class="row-between">
+          <h2 class="section-title">글 내용</h2>
+          <div class="row-gap">
+            <button id="btnFromClipboard" class="btn btn-ghost btn-sm" type="button">클립보드에서 가져오기</button>
+            <select id="recentSelect" class="recent-select" aria-label="최근 글 불러오기" hidden>
+              <option value="">최근 글…</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="field">
+          <span class="label">제목</span>
+          <input id="title" type="text" placeholder="블로그 글 제목" maxlength="120" />
+        </label>
+        <label class="field">
+          <span class="label">본문 <span class="label-sub">([사진 자리] 줄은 그대로 유지돼요)</span></span>
+          <textarea id="body" rows="9" placeholder="블로그라이터에서 만든 본문을 그대로 붙여넣어 주세요."></textarea>
+        </label>
+        <label class="field">
+          <span class="label">태그 <span class="label-sub">(쉼표 또는 공백으로 구분)</span></span>
+          <input id="tags" type="text" placeholder="예: 천안눈썹, 자연눈썹, 반영구" />
+        </label>
+
+        <details class="json-box">
+          <summary>JSON으로 불러오기 / 내보내기</summary>
+          <textarea id="jsonText" rows="4" placeholder='{"title":"제목","body":"본문","tags":["태그1","태그2"]}'></textarea>
+          <div class="row-gap">
+            <button id="btnImportJson" class="btn btn-ghost btn-sm" type="button">JSON 불러오기</button>
+            <button id="btnExportJson" class="btn btn-ghost btn-sm" type="button">JSON 복사</button>
+          </div>
+        </details>
+
+        <label class="check">
+          <input id="optGuide" type="checkbox" checked />
+          <span><code>[편집가이드: …]</code> 를 <code>[사진 자리] …</code> 표시로 바꾸기</span>
+        </label>
+      </section>
+
+      <section class="actions">
+        <button id="btnFill" class="btn btn-primary" type="button">네이버 블로그에 채우기 ✍️</button>
+        <div class="row-gap">
+          <button id="btnCopyBody" class="btn btn-outline btn-sm" type="button">본문 복사</button>
+          <button id="btnClear" class="btn btn-ghost btn-sm" type="button">내용 비우기</button>
+        </div>
+        <p class="hint safe-hint">
+          안전을 위해 <strong>발행 버튼은 직접</strong> 눌러 주세요. 사진은 에디터에서 직접 추가하면 됩니다.
+        </p>
+      </section>
+
+      <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

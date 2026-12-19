@@ -48,6 +48,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             <Link href="/caption" className="rounded-full px-3 sm:px-4 py-1.5 text-xs sm:text-sm text-white/70 hover:text-white hover:bg-white/10 transition-colors">
               인스타
             </Link>
+            <Link href="/card-news" className="rounded-full px-3 sm:px-4 py-1.5 text-xs sm:text-sm text-white/70 hover:text-white hover:bg-white/10 transition-colors">
+              카드뉴스
+            </Link>
             <Link href="/history" className="rounded-full px-3 sm:px-4 py-1.5 text-xs sm:text-sm text-white/70 hover:text-white hover:bg-white/10 transition-colors">
               히스토리
             </Link>
