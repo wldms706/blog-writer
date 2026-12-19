@@ -166,6 +166,22 @@
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
+  function dispatchPaste(target, text) {
+    try {
+      const dt = new DataTransfer();
+      dt.setData('text/plain', text);
+      const ev = new ClipboardEvent('paste', {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: dt,
+      });
+      target.dispatchEvent(ev);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function setTitle(title) {
     const el = findTitleEl();
     if (!el) return false;
@@ -183,6 +199,7 @@
     }
 
     if (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT') {
+      target.click();
       target.focus();
       setNativeValue(target, value);
       return true;
@@ -193,23 +210,28 @@
       return false;
     }
 
+    target.click();
     target.focus();
     selectAllContents(target);
-    let ok = false;
-    try {
-      ok = document.execCommand('insertText', false, value);
-    } catch {
-      ok = false;
-    }
-    const current = cleanText(target.textContent).trim();
-    if (!ok || !current.includes(value.slice(0, Math.min(5, value.length)))) {
-      target.textContent = value;
+    dispatchPaste(target, value);
+    let current = cleanText(target.textContent).trim();
+    if (!current.includes(value.slice(0, Math.min(5, value.length)))) {
+      let ok = false;
       try {
-        target.dispatchEvent(
-          new InputEvent('input', { bubbles: true, cancelable: false, inputType: 'insertText', data: value }),
-        );
+        ok = document.execCommand('insertText', false, value);
       } catch {
-        target.dispatchEvent(new Event('input', { bubbles: true }));
+        ok = false;
+      }
+      current = cleanText(target.textContent).trim();
+      if (!ok || !current.includes(value.slice(0, Math.min(5, value.length)))) {
+        target.textContent = value;
+        try {
+          target.dispatchEvent(
+            new InputEvent('input', { bubbles: true, cancelable: false, inputType: 'insertText', data: value }),
+          );
+        } catch {
+          target.dispatchEvent(new Event('input', { bubbles: true }));
+        }
       }
     }
     target.dispatchEvent(new Event('change', { bubbles: true }));
@@ -284,7 +306,9 @@
       // ignore
     }
 
+    editable.click();
     editable.focus();
+    await sleep(60);
     if (isPlaceholderParagraph(editable)) {
       selectAllContents(editable);
       try {
@@ -303,6 +327,20 @@
     placeCaretAtEnd(editable);
     await sleep(40);
 
+    // 1차 시도: SmartEditor ONE이 가장 잘 인식하는 ClipboardEvent('paste')
+    const fullText = lines.join('\n');
+    const pasteTarget = editable.closest('[contenteditable="true"]') || editable;
+    dispatchPaste(pasteTarget, fullText);
+    await sleep(160);
+
+    const containerAfterPaste = findBodyContainer() || document.body;
+    const flatAfterPaste = cleanText(containerAfterPaste.innerText || containerAfterPaste.textContent || '').replace(/\s+/g, '');
+    const probe = cleanText(fullText).replace(/\s+/g, '').slice(0, 6);
+    if (probe && flatAfterPaste.includes(probe)) {
+      return { ok: true, paragraphs: lines.length };
+    }
+
+    // 2차 폴백: 줄 단위 insertText + insertParagraph
     let typedParagraphs = 1;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
